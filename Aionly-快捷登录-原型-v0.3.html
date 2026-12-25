@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aionly 快捷登录 - VeryClaw 跳转（原型 v0.3 · 紧凑登录框+背景）</title>
+<!--
+  ================= 开发交接说明（前端可直接基于本文件开发） =================
+  版本：v0.3（真机对齐 + 紧凑居中登录卡 + 全屏交互背景）
+  来源页语义：VeryClaw 跳转承接页；登录成功优先回跳来源页（PRD V3.7 §6.1.0.4）。
+
+  设计变量（:root）：
+    主蓝 #2272FC / 深蓝 #1B5FE0 / 置灰蓝 #85B6F2 / 标题 #3D4757
+    正文 #1F2329 / 次级 #646A73 / 占位 #A8ABB2 / 边框 #DCDFE6
+    错误文字 #E5432E / 错误边框 #F56C6C / 成功 #16A34A / 警示 #E8590C
+    圆角 8px（卡片 12px）；输入框/按钮高 44px；字体 Noto Sans SC 栈
+    登录卡宽 400px、磨砂白 rgba(255,255,255,.92)+blur(14px)、页面居中
+    背景：canvas#bgScene 节点网络（品牌蓝+青/金点缀、鼠标视差、reduced-motion 静态）
+
+  规则映射（PRD V3.7 §6.1，数值不得改）：
+    §6.1.0.1 页签=邮箱/账号/扫码；扫码仅 PC（matchMedia ≤640px 隐藏页签）
+    §6.1.0.1 协议=用户协议+隐私政策+免责协议；未勾选按钮置灰且不得提交（aria-disabled 实现）
+    §6.1.0.3 验证码间隔 60s、有效期 180s、连续错 5 次锁 10 分钟（验证码/密码独立计数；密码锁定波及所有主账号方式）
+    §6.1.0.5 扫码票据 60s 一次性；失效遮罩+刷新；已扫描待确认/取消/过期状态机；不自动注册；扫码页签无协议勾选
+    §6.1.1   子账号三字段：主账号手机号/邮箱、子账号名称、子账号密码；首登绑定+强制改密（演示在成功态文案提示）
+    §6.1.0.4 成功回跳来源页；来源页失效/无权限进控制台模型广场
+
+  状态机：mode=code|pwd|qr；qrState=wait|scanned|cancelled|expired；lockedCode/lockedPwd；
+          视图=mainView|subView|successView；错误为字段级并行校验（.f-err + .ctl.err）
+
+  演示口令：验证码 123456；密码 Aa@123456；扫码用面板"模拟扫码/确认/取消"按钮。
+  联调替换点：DEMO_CODE/DEMO_PWD 常量、sendCode 的 setInterval 演示、loginSuccess 的 setTimeout 回跳、
+          drawQr 的伪二维码 → 替换为真实接口（发码/登录/扫码票据与轮询/子账号登录），接口路径以后端契约为准（待确认）。
+
+  待确认：账号ID 是否可登录（真机 placeholder 含账号ID，PRD 仅绑定手机号/邮箱）；
+          真机子用户页打码区域用途；重要提示区文案（后台配置，空值不展示）。
+  源码直读：本文件 URL 追加 ?raw=1 即以纯文本返回全部源码。
+  =======================================================================
+-->
+<style>
+  :root{
+    --brand:#2272FC;
+    --brand-deep:#1B5FE0;
+    --brand-disabled:#85B6F2;
+    --title:#3D4757;
+    --text-1:#1F2329;
+    --text-2:#646A73;
+    --text-3:#8A9099;
+    --placeholder:#A8ABB2;
+    --line:#DCDFE6;
+    --line-soft:#E5E8EB;
+    --danger:#E5432E;
+    --danger-line:#F56C6C;
+    --ok:#16A34A;
+    --ok-soft:#E8F7EE;
+    --warn:#E8590C;
+    --radius:8px;
+    --font:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--text-1);background:#F4F7FC;min-height:100vh;overflow-x:hidden}
+  #bgScene{position:fixed;inset:0;z-index:0;display:block}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  input{font-family:inherit;font-size:14px;color:var(--text-1)}
+  a{color:var(--brand);text-decoration:none}
+  a:hover{text-decoration:underline}
+  svg{display:block;flex:none}
+  .hidden{display:none !important}
+
+  .top{position:relative;z-index:2;max-width:1280px;margin:0 auto;padding:18px 24px;display:flex;align-items:center;justify-content:space-between}
+  .brand{display:flex;align-items:center;background:rgba(255,255,255,.72);backdrop-filter:blur(8px);padding:6px 12px;border-radius:10px}
+  .brand img{height:28px;width:auto}
+  .back-vc{display:flex;align-items:center;gap:6px;color:var(--text-2);font-size:13px;padding:8px 12px;border-radius:8px;background:rgba(255,255,255,.72);backdrop-filter:blur(8px)}
+  .back-vc:hover{color:var(--brand);text-decoration:none}
+
+  .stage{position:relative;z-index:1;min-height:calc(100vh - 70px);display:flex;align-items:center;justify-content:center;padding:24px 24px 56px}
+  .login-card{width:400px;max-width:100%;background:rgba(255,255,255,.92);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.7);border-radius:12px;box-shadow:0 16px 48px rgba(31,35,41,.14);padding:24px 24px 20px}
+
+  .lock-banner{display:none;align-items:flex-start;gap:6px;margin-bottom:14px;padding:8px 10px;background:#FEECE9;border-radius:var(--radius);font-size:12px;color:var(--danger)}
+  .lock-banner.show{display:flex}
+  .lock-banner svg{margin-top:3px}
+
+  .tabs{display:flex;gap:24px;margin-bottom:18px;border-bottom:1px solid var(--line-soft)}
+  .tab{position:relative;padding:4px 2px 10px;font-size:14px;color:var(--text-2);white-space:nowrap}
+  .tab:hover{color:var(--text-1)}
+  .tab[aria-selected="true"]{color:var(--brand);font-weight:600}
+  .tab[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--brand)}
+
+  .field{margin-bottom:14px}
+  .field > label{display:block;margin-bottom:6px;font-size:13px;color:var(--title)}
+  .ctl{position:relative;display:flex;align-items:center;height:44px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;transition:border-color .2s}
+  .ctl:focus-within{border-color:var(--brand)}
+  .ctl.err{border-color:var(--danger-line)}
+  .ctl input{flex:1;min-width:0;height:100%;border:none;outline:none;background:none;padding:0 12px}
+  .ctl input::placeholder{color:var(--placeholder)}
+  .ctl .send{flex:none;margin-right:12px;color:var(--brand);font-size:13px;white-space:nowrap}
+  .ctl .send:hover{text-decoration:underline}
+  .ctl .send[disabled]{color:var(--placeholder);cursor:not-allowed;text-decoration:none}
+  .ctl .eye{flex:none;width:36px;height:36px;margin-right:4px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:var(--text-3)}
+  .ctl .eye:hover{color:var(--text-2)}
+  .f-err{display:none;margin-top:4px;font-size:12px;color:var(--danger)}
+  .f-err.show{display:block}
+  .hint{margin-top:4px;font-size:11px;color:var(--text-3)}
+
+  .agree{display:flex;align-items:flex-start;gap:6px;margin:2px 0 14px;font-size:12px;color:var(--text-2);cursor:pointer;user-select:none}
+  .agree input{position:absolute;opacity:0;width:1px;height:1px}
+  .agree .box{flex:none;width:14px;height:14px;margin-top:3px;border:1px solid var(--line);border-radius:3px;background:#fff;display:flex;align-items:center;justify-content:center;color:#fff;transition:background-color .15s,border-color .15s}
+  .agree input:checked + .box{background:var(--brand);border-color:var(--brand)}
+  .agree input:focus-visible + .box{outline:2px solid var(--brand);outline-offset:2px}
+  .agree .box svg{opacity:0}
+  .agree input:checked + .box svg{opacity:1}
+  .agree a{white-space:nowrap}
+  .agree > span:last-child{white-space:nowrap}
+
+  .btn-primary{width:100%;height:44px;border-radius:var(--radius);background:var(--brand);color:#fff;font-size:14px;font-weight:600;transition:background-color .2s}
+  .btn-primary:hover{background:var(--brand-deep)}
+  .btn-primary[aria-disabled="true"]{background:var(--brand-disabled);cursor:not-allowed}
+
+  .foot-links{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:13px}
+
+  /* 扫码 */
+  .qr-zone{display:flex;flex-direction:column;align-items:center;padding:2px 0 0}
+  .qr-box{position:relative;width:200px;height:200px}
+  .qr-box canvas{width:200px;height:200px}
+  .qr-mask{position:absolute;inset:0;background:rgba(255,255,255,.94);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:12px}
+  .qr-mask.show{display:flex}
+  .qr-mask p{font-size:13px;color:var(--text-2)}
+  .qr-mask .btn-refresh{display:flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:var(--radius);background:var(--brand);color:#fff;font-size:13px;font-weight:600}
+  .qr-state{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:13px;color:var(--text-2)}
+  .qr-state.scanned{color:var(--ok);font-weight:600}
+  .qr-state.cancelled{color:var(--warn)}
+  .qr-tip{margin-top:6px;font-size:12px;color:var(--text-3);text-align:center}
+  .qr-life{width:200px;height:3px;margin-top:10px;border-radius:2px;background:var(--line-soft);overflow:hidden}
+  .qr-life i{display:block;height:100%;background:var(--brand);transition:width 1s linear}
+  .demo-ops{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap;justify-content:center}
+  .demo-ops button{height:26px;padding:0 10px;border:1px dashed var(--line);border-radius:6px;color:var(--text-2);font-size:11px;background:#fff}
+  .demo-ops button:hover{border-color:var(--brand);color:var(--brand)}
+  .demo-ops .lab{align-self:center;font-size:10px;color:var(--placeholder)}
+
+  /* 子用户 / 成功 */
+  .sub-head h2{font-size:18px;font-weight:700;color:var(--title)}
+  .sub-head p{margin-top:2px;font-size:12px;color:var(--text-3)}
+  .sub-back-row{display:flex;justify-content:flex-end;margin-top:12px;font-size:13px}
+  .success{display:flex;flex-direction:column;align-items:center;text-align:center;padding:12px 0 4px}
+  .success .ok-ic{width:56px;height:56px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:flex;align-items:center;justify-content:center}
+  .success h2{margin-top:12px;font-size:20px;font-weight:700;color:var(--title)}
+  .success p{margin-top:6px;font-size:12px;color:var(--text-2)}
+  .success .method{margin-top:10px;padding:2px 12px;border-radius:999px;background:#EAF2FF;color:var(--brand);font-size:12px;font-weight:600}
+  .success .ops{display:flex;gap:10px;margin-top:18px;width:100%}
+  .success .ops button{flex:1;height:40px;border-radius:var(--radius);font-size:13px;font-weight:600}
+  .success .ops .main{background:var(--brand);color:#fff}
+  .success .ops .ghost{border:1px solid var(--line);color:var(--text-2);background:#fff}
+
+  .toast-wrap{position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:100;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+  .toast{display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:var(--radius);background:#fff;border:1px solid var(--line-soft);box-shadow:0 8px 24px rgba(31,35,41,.12);font-size:13px;animation:toast-in .25s ease}
+  .toast.ok svg{color:var(--ok)}
+  .toast.info svg{color:var(--brand)}
+  .toast.warn svg{color:var(--warn)}
+  @keyframes toast-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+
+  @media (max-width:900px){
+    .stage{justify-content:center;padding:16px 16px 40px}
+    .login-card{width:400px}
+  }
+  @media (max-width:640px){
+    .top{padding:14px 16px}
+    .login-card{width:100%;padding:20px 18px 16px}
+    .agree{font-size:11px}
+    .tabs{gap:20px}
+    .qr-box,.qr-box canvas{width:180px;height:180px}
+    .qr-life{width:180px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+<canvas id="bgScene" aria-hidden="true"></canvas>
+
+<header class="top">
+  <div class="brand"><img src="assets/logo.png" alt="AiOnly"></div>
+  <a class="back-vc" href="#" id="backVc"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>返回 VeryClaw</a>
+</header>
+
+<div class="stage">
+  <div class="login-card">
+    <!-- 主登录视图 -->
+    <section id="mainView">
+      <div class="lock-banner" id="lockBanner" role="alert">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span id="lockText"></span>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="登录方式" id="tabs">
+        <button class="tab" role="tab" aria-selected="true" data-mode="code">邮箱登录</button>
+        <button class="tab" role="tab" aria-selected="false" data-mode="pwd">账号登录</button>
+        <button class="tab" role="tab" aria-selected="false" data-mode="qr">扫码登录</button>
+      </div>
+
+      <!-- 邮箱登录 -->
+      <form id="panel-code" novalidate>
+        <div class="field">
+          <div class="ctl" id="ctlCodeEmail">
+            <input id="codeEmail" type="email" placeholder="请输入邮箱" autocomplete="email" aria-label="邮箱">
+          </div>
+          <p class="f-err" id="errCodeEmail"></p>
+        </div>
+        <div class="field">
+          <div class="ctl" id="ctlCode">
+            <input id="codeInput" inputmode="numeric" maxlength="6" placeholder="请输入验证码" autocomplete="one-time-code" aria-label="邮箱验证码">
+            <button type="button" class="send" id="sendCode">获取验证码</button>
+          </div>
+          <p class="f-err" id="errCode"></p>
+          <p class="hint" id="codeHint">验证码有效期 180 秒，发送间隔 60 秒</p>
+        </div>
+        <label class="agree">
+          <input type="checkbox" id="agreeCode">
+          <span class="box"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span>我已阅读并同意<a href="#" data-doc="用户协议">《用户协议》</a>、<a href="#" data-doc="隐私政策">《隐私政策》</a>与<a href="#" data-doc="免责协议">《免责协议》</a></span>
+        </label>
+        <button class="btn-primary" id="btnCode" aria-disabled="true">注册/登录</button>
+      </form>
+
+      <!-- 账号登录 -->
+      <form id="panel-pwd" class="hidden" novalidate>
+        <div class="field">
+          <div class="ctl" id="ctlPwdAccount">
+            <input id="pwdAccount" placeholder="请输入手机号/邮箱/账号ID" autocomplete="username" aria-label="账号">
+          </div>
+          <p class="f-err" id="errPwdAccount"></p>
+        </div>
+        <div class="field">
+          <div class="ctl" id="ctlPwd">
+            <input id="pwdInput" type="password" placeholder="请输入登录密码" autocomplete="current-password" aria-label="登录密码">
+            <button type="button" class="eye" id="eyePwd" aria-label="显示密码"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.7 5.1A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a13.2 13.2 0 0 1-1.7 2.7M6.6 6.6A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="m2 2 20 20"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
+          </div>
+          <p class="f-err" id="errPwd"></p>
+        </div>
+        <label class="agree">
+          <input type="checkbox" id="agreePwd">
+          <span class="box"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span>我已阅读并同意<a href="#" data-doc="用户协议">《用户协议》</a>、<a href="#" data-doc="隐私政策">《隐私政策》</a>与<a href="#" data-doc="免责协议">《免责协议》</a></span>
+        </label>
+        <button class="btn-primary" id="btnPwd" aria-disabled="true">登录</button>
+      </form>
+
+      <!-- 扫码登录 -->
+      <div id="panel-qr" class="hidden">
+        <div class="qr-zone">
+          <div class="qr-box">
+            <canvas id="qrCanvas" width="200" height="200" aria-label="登录二维码（示例）"></canvas>
+            <div class="qr-mask" id="qrMask">
+              <p id="qrMaskText">二维码已失效</p>
+              <button class="btn-refresh" id="qrRefresh"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>点击刷新</button>
+            </div>
+          </div>
+          <div class="qr-life" aria-hidden="true"><i id="qrLife" style="width:100%"></i></div>
+          <div class="qr-state" id="qrState" aria-live="polite">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v2"/></svg>
+            <span id="qrStateText">等待 APP 扫码 · 二维码 60 秒有效</span>
+          </div>
+          <p class="qr-tip">打开APP扫码登录，<a href="#" id="dlApp">下载APP</a></p>
+          <div class="demo-ops">
+            <span class="lab">演示操作</span>
+            <button id="demoScan">模拟扫码</button>
+            <button id="demoConfirm">模拟确认</button>
+            <button id="demoCancel">模拟取消</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="foot-links" id="mainFootLinks">
+        <a href="#" id="goSub">子账户登录</a>
+        <a href="#" id="forgotPwd2">忘记密码</a>
+      </div>
+    </section>
+
+    <!-- 子用户登录视图 -->
+    <section id="subView" class="hidden">
+      <div class="sub-head">
+        <h2>子用户登录</h2>
+        <p>管理员创建的子用户账号</p>
+      </div>
+      <form id="panel-sub" novalidate style="margin-top:16px">
+        <div class="field">
+          <label for="subMain">主账号手机号/邮箱/ID</label>
+          <div class="ctl" id="ctlSubMain">
+            <input id="subMain" placeholder="请输入手机号/邮箱/账号ID">
+          </div>
+          <p class="f-err" id="errSubMain"></p>
+        </div>
+        <div class="field">
+          <label for="subName">子账号</label>
+          <div class="ctl" id="ctlSubName">
+            <input id="subName" placeholder="请输入子账号登录账号">
+          </div>
+          <p class="f-err" id="errSubName"></p>
+        </div>
+        <div class="field">
+          <label for="subPwd">子账号登录密码</label>
+          <div class="ctl" id="ctlSubPwd">
+            <input id="subPwd" type="password" placeholder="请输入子账号登录密码" autocomplete="current-password">
+            <button type="button" class="eye" id="eyeSub" aria-label="显示密码"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.7 5.1A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a13.2 13.2 0 0 1-1.7 2.7M6.6 6.6A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="m2 2 20 20"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
+          </div>
+          <p class="f-err" id="errSubPwd"></p>
+        </div>
+        <button class="btn-primary" id="btnSub">登录</button>
+      </form>
+      <div class="sub-back-row"><a href="#" id="backMain">返回主账号登录</a></div>
+    </section>
+
+    <!-- 登录成功视图 -->
+    <section id="successView" class="hidden">
+      <div class="success">
+        <span class="ok-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+        <h2 id="successTitle">登录成功</h2>
+        <p id="successDesc">3 秒后返回 VeryClaw 来源页</p>
+        <span class="method" id="successMethod">邮箱登录</span>
+        <div class="ops" id="successOps">
+          <button class="main" id="btnBackNow">立即返回 VeryClaw</button>
+          <button class="ghost" id="btnConsole">进入控制台</button>
+        </div>
+        <div class="ops hidden" id="doneOps">
+          <button class="ghost" id="btnRestart">重新体验登录流程</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+<script>
+/* ===== 全屏背景：品牌蓝节点网络（canvas 交互场景） ===== */
+(function(){
+  const cv = document.getElementById("bgScene");
+  const ctx = cv.getContext("2d");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let W = 0, H = 0, dpr = 1, nodes = [], mx = 0.5, my = 0.5;
+  const COLORS = ["34,114,252", "34,184,255", "255,176,32"];
+  function resize(){
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    cv.style.width = W + "px"; cv.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = Math.max(36, Math.min(80, Math.round(W * H / 26000)));
+    nodes = Array.from({length: count}, (_, i) => ({
+      x: Math.random() * W, y: Math.random() * H,
+      vx: (Math.random() - .5) * .22, vy: (Math.random() - .5) * .22,
+      r: 1.2 + Math.random() * 2.2,
+      c: COLORS[i % 13 === 0 ? 2 : i % 5 === 0 ? 1 : 0],
+      depth: .35 + Math.random() * .65
+    }));
+  }
+  function paint(){
+    ctx.clearRect(0, 0, W, H);
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, "#F6F9FF"); g.addColorStop(.55, "#EEF4FC"); g.addColorStop(1, "#F7F5F0");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(W * .22, H * .3, 0, W * .22, H * .3, Math.max(W, H) * .5);
+    glow.addColorStop(0, "rgba(34,114,252,.10)"); glow.addColorStop(1, "rgba(34,114,252,0)");
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+    const px = (mx - .5) * 24, py = (my - .5) * 16;
+    for (const n of nodes){
+      n.x += n.vx; n.y += n.vy;
+      if (n.x < -20) n.x = W + 20; if (n.x > W + 20) n.x = -20;
+      if (n.y < -20) n.y = H + 20; if (n.y > H + 20) n.y = -20;
+    }
+    ctx.lineWidth = 1;
+    for (let i = 0; i < nodes.length; i++){
+      for (let j = i + 1; j < nodes.length; j++){
+        const a = nodes[i], b = nodes[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 130){
+          ctx.strokeStyle = "rgba(34,114,252," + ((1 - d / 130) * .14).toFixed(3) + ")";
+          ctx.beginPath();
+          ctx.moveTo(a.x + px * a.depth, a.y + py * a.depth);
+          ctx.lineTo(b.x + px * b.depth, b.y + py * b.depth);
+          ctx.stroke();
+        }
+      }
+    }
+    for (const n of nodes){
+      ctx.fillStyle = "rgba(" + n.c + "," + (.28 + n.depth * .3).toFixed(2) + ")";
+      ctx.beginPath();
+      ctx.arc(n.x + px * n.depth, n.y + py * n.depth, n.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  function loop(){ paint(); if (!reduced) requestAnimationFrame(loop); }
+  addEventListener("resize", () => { resize(); if (reduced) paint(); });
+  addEventListener("pointermove", e => { mx = e.clientX / W; my = e.clientY / H; });
+  resize(); loop();
+})();
+
+/* ===== 登录逻辑（口径同 v0.2：PRD V3.7 §6.1） ===== */
+const DEMO_CODE = "123456", DEMO_PWD = "Aa@123456";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+const isPhone = v => /^1\d{10}$/.test(v);
+
+let mode = "code";
+let sendTimer = null, sendLeft = 0, sentAt = 0;
+let qrTimer = null, qrLeft = 60, qrState = "wait";
+let errCode = 0, errPwd = 0;
+let lockedCode = false, lockedPwd = false;
+let backTimer = null, backLeft = 3;
+
+function toast(msg, type){
+  const el = document.createElement("div");
+  el.className = "toast " + (type || "ok");
+  const ic = {
+    ok:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+    info:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg>',
+    warn:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4m0 4h.01"/></svg>'
+  }[type || "ok"];
+  el.innerHTML = ic + "<span>" + esc(msg) + "</span>";
+  $("#toastWrap").appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+function fieldErr(errId, ctlId, msg){
+  const e = $(errId);
+  e.textContent = msg;
+  e.classList.add("show");
+  if (ctlId) $(ctlId).classList.add("err");
+}
+function fieldOk(errId, ctlId){
+  $(errId).classList.remove("show");
+  if (ctlId) $(ctlId).classList.remove("err");
+}
+
+function refreshLock(){
+  const b = $("#lockBanner");
+  if (lockedPwd){
+    $("#lockText").textContent = "密码连续错误已达 5 次，该账号锁定 10 分钟，锁定期间所有主账号登录方式不可登录（演示）。";
+    b.classList.add("show");
+  } else if (lockedCode && mode === "code"){
+    $("#lockText").textContent = "验证码连续错误已达 5 次，该联系方式锁定 10 分钟，锁定期间不可获取或校验验证码（演示）。";
+    b.classList.add("show");
+  } else b.classList.remove("show");
+  $("#btnCode").setAttribute("aria-disabled", String(lockedCode || lockedPwd || !$("#agreeCode").checked));
+  $("#btnPwd").setAttribute("aria-disabled", String(lockedPwd || !$("#agreePwd").checked));
+  $("#sendCode").disabled = lockedCode || lockedPwd || sendLeft > 0;
+}
+
+function setMode(m){
+  mode = m;
+  document.querySelectorAll("#tabs .tab").forEach(t => t.setAttribute("aria-selected", t.dataset.mode === m));
+  ["code","pwd","qr"].forEach(k => $("#panel-" + k).classList.toggle("hidden", k !== m));
+  $("#mainFootLinks").classList.toggle("hidden", m === "qr");
+  if (m === "qr") startQr(); else stopQr();
+  refreshLock();
+}
+$("#tabs").addEventListener("click", e => {
+  const t = e.target.closest("[data-mode]");
+  if (t) setMode(t.dataset.mode);
+});
+
+$("#sendCode").addEventListener("click", () => {
+  const email = $("#codeEmail").value.trim();
+  if (!isEmail(email)){ fieldErr("#errCodeEmail", "#ctlCodeEmail", "请输入邮箱"); return; }
+  fieldOk("#errCodeEmail", "#ctlCodeEmail");
+  sentAt = Date.now();
+  sendLeft = 60;
+  $("#sendCode").disabled = true;
+  $("#sendCode").textContent = "60s 后重发";
+  $("#codeHint").textContent = "验证码已发送（演示码 123456），有效期 180 秒";
+  toast("验证码已发送（演示）", "info");
+  clearInterval(sendTimer);
+  sendTimer = setInterval(() => {
+    sendLeft--;
+    if (sendLeft <= 0){
+      clearInterval(sendTimer);
+      $("#sendCode").textContent = "获取验证码";
+      refreshLock();
+    } else $("#sendCode").textContent = sendLeft + "s 后重发";
+  }, 1000);
+});
+
+$("#agreeCode").addEventListener("change", refreshLock);
+$("#agreePwd").addEventListener("change", refreshLock);
+
+$("#panel-code").addEventListener("submit", e => {
+  e.preventDefault();
+  if (lockedCode || lockedPwd) return;
+  const email = $("#codeEmail").value.trim(), code = $("#codeInput").value.trim();
+  let bad = false;
+  if (!isEmail(email)){ fieldErr("#errCodeEmail", "#ctlCodeEmail", "请输入邮箱"); bad = true; }
+  else fieldOk("#errCodeEmail", "#ctlCodeEmail");
+  if (!/^\d{6}$/.test(code)){ fieldErr("#errCode", "#ctlCode", "请输入验证码"); bad = true; }
+  else fieldOk("#errCode", "#ctlCode");
+  if (bad) return;
+  if (!$("#agreeCode").checked){ toast("请先阅读并勾选协议", "warn"); return; }
+  if (!sentAt){ fieldErr("#errCode", "#ctlCode", "请先获取验证码"); return; }
+  if (Date.now() - sentAt > 180000){ fieldErr("#errCode", "#ctlCode", "验证码已过期，请重新获取"); return; }
+  if (code !== DEMO_CODE){
+    errCode++;
+    if (errCode >= 5){ lockedCode = true; refreshLock(); fieldErr("#errCode", "#ctlCode", "验证码连续错误 5 次，锁定 10 分钟"); }
+    else fieldErr("#errCode", "#ctlCode", "验证码错误，还可尝试 " + (5 - errCode) + " 次");
+    return;
+  }
+  fieldOk("#errCode", "#ctlCode");
+  loginSuccess("邮箱登录", "未注册邮箱将自动创建主账号（演示）");
+});
+
+$("#panel-pwd").addEventListener("submit", e => {
+  e.preventDefault();
+  if (lockedPwd) return;
+  const acc = $("#pwdAccount").value.trim(), pwd = $("#pwdInput").value;
+  let bad = false;
+  if (!acc){ fieldErr("#errPwdAccount", "#ctlPwdAccount", "请输入手机号/邮箱/账号ID"); bad = true; }
+  else if (!isEmail(acc) && !isPhone(acc)){ fieldErr("#errPwdAccount", "#ctlPwdAccount", "账号须为已绑定的手机号或邮箱（账号ID 口径待确认）"); bad = true; }
+  else fieldOk("#errPwdAccount", "#ctlPwdAccount");
+  if (!pwd){ fieldErr("#errPwd", "#ctlPwd", "请输入密码"); bad = true; }
+  else fieldOk("#errPwd", "#ctlPwd");
+  if (bad) return;
+  if (!$("#agreePwd").checked){ toast("请先阅读并勾选协议", "warn"); return; }
+  if (pwd !== DEMO_PWD){
+    errPwd++;
+    if (errPwd >= 5){ lockedPwd = true; refreshLock(); fieldErr("#errPwd", "#ctlPwd", "密码连续错误 5 次，账号锁定 10 分钟"); }
+    else fieldErr("#errPwd", "#ctlPwd", "密码错误，还可尝试 " + (5 - errPwd) + " 次");
+    return;
+  }
+  fieldOk("#errPwd", "#ctlPwd");
+  loginSuccess("账号登录", "");
+});
+
+$("#panel-sub").addEventListener("submit", e => {
+  e.preventDefault();
+  const main = $("#subMain").value.trim(), name = $("#subName").value.trim(), pwd = $("#subPwd").value;
+  let bad = false;
+  if (!main){ fieldErr("#errSubMain", "#ctlSubMain", "请输入手机号/邮箱/账号ID"); bad = true; }
+  else if (!isEmail(main) && !isPhone(main)){ fieldErr("#errSubMain", "#ctlSubMain", "主账号账号不存在或已禁用"); bad = true; }
+  else fieldOk("#errSubMain", "#ctlSubMain");
+  if (!name){ fieldErr("#errSubName", "#ctlSubName", "请输入子账号登录账号"); bad = true; }
+  else fieldOk("#errSubName", "#ctlSubName");
+  if (!pwd){ fieldErr("#errSubPwd", "#ctlSubPwd", "请输入子账号登录密码"); bad = true; }
+  else if (pwd !== DEMO_PWD){ fieldErr("#errSubPwd", "#ctlSubPwd", "子账号名称或登录密码错误"); bad = true; }
+  else fieldOk("#errSubPwd", "#ctlSubPwd");
+  if (bad) return;
+  loginSuccess("子账户登录", "首次登录需绑定手机号/邮箱并强制改密（演示跳过）");
+});
+
+function bindEye(btnId, inputId){
+  $(btnId).addEventListener("click", () => {
+    const inp = $(inputId);
+    const show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    $(btnId).setAttribute("aria-label", show ? "隐藏密码" : "显示密码");
+    $(btnId).style.color = show ? "var(--brand)" : "";
+  });
+}
+bindEye("#eyePwd", "#pwdInput");
+bindEye("#eyeSub", "#subPwd");
+
+/* 扫码 */
+function drawQr(){
+  const cv = $("#qrCanvas"), ctx = cv.getContext("2d");
+  const n = 25, cell = cv.width / n;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = "#1F2329";
+  let seed = 42;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const inFinder = (x, y) => (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++){
+    if (inFinder(x, y)) continue;
+    if (rnd() > 0.5) ctx.fillRect(x * cell, y * cell, cell - 0.4, cell - 0.4);
+  }
+  const finder = (fx, fy) => {
+    ctx.fillStyle = "#1F2329"; ctx.fillRect(fx * cell, fy * cell, 7 * cell, 7 * cell);
+    ctx.fillStyle = "#fff"; ctx.fillRect((fx + 1) * cell, (fy + 1) * cell, 5 * cell, 5 * cell);
+    ctx.fillStyle = "#1F2329"; ctx.fillRect((fx + 2) * cell, (fy + 2) * cell, 3 * cell, 3 * cell);
+  };
+  finder(0, 0); finder(n - 7, 0); finder(0, n - 7);
+}
+function setQrState(s){
+  qrState = s;
+  const el = $("#qrState"), txt = $("#qrStateText"), mask = $("#qrMask");
+  el.className = "qr-state" + (s === "scanned" ? " scanned" : s === "cancelled" ? " cancelled" : "");
+  mask.classList.toggle("show", s === "expired" || s === "cancelled");
+  if (s === "wait") txt.textContent = "等待 APP 扫码 · 二维码 60 秒有效";
+  if (s === "scanned") txt.textContent = "已扫描，等待 APP 确认";
+  if (s === "cancelled"){ txt.textContent = "已取消登录，可重新扫码"; $("#qrMaskText").textContent = "本次扫码已取消"; }
+  if (s === "expired"){ txt.textContent = "二维码已失效"; $("#qrMaskText").textContent = "二维码已失效"; }
+}
+function startQr(){
+  drawQr();
+  qrLeft = 60;
+  setQrState("wait");
+  $("#qrLife").style.width = "100%";
+  clearInterval(qrTimer);
+  qrTimer = setInterval(() => {
+    qrLeft--;
+    $("#qrLife").style.width = Math.max(0, qrLeft / 60 * 100) + "%";
+    if (qrLeft <= 0){ clearInterval(qrTimer); setQrState("expired"); }
+  }, 1000);
+}
+function stopQr(){ clearInterval(qrTimer); }
+$("#qrRefresh").addEventListener("click", startQr);
+$("#demoScan").addEventListener("click", () => {
+  if (qrState === "expired"){ toast("二维码已失效，请先刷新", "warn"); return; }
+  setQrState("scanned");
+  toast("APP 已扫码，等待确认（演示）", "info");
+});
+$("#demoConfirm").addEventListener("click", () => {
+  if (qrState !== "scanned"){ toast("请先模拟扫码", "warn"); return; }
+  stopQr();
+  loginSuccess("APP 扫码登录", "");
+});
+$("#demoCancel").addEventListener("click", () => {
+  if (qrState === "expired"){ toast("二维码已失效，请先刷新", "warn"); return; }
+  stopQr();
+  setQrState("cancelled");
+});
+
+/* 成功与回跳 */
+function loginSuccess(method, extra){
+  stopQr(); clearInterval(sendTimer);
+  $("#mainView").classList.add("hidden");
+  $("#subView").classList.add("hidden");
+  $("#successView").classList.remove("hidden");
+  $("#successMethod").textContent = method;
+  $("#successDesc").textContent = "3 秒后返回 VeryClaw 来源页" + (extra ? " · " + extra : "");
+  $("#successOps").classList.remove("hidden");
+  $("#doneOps").classList.add("hidden");
+  backLeft = 3;
+  clearInterval(backTimer);
+  backTimer = setInterval(() => {
+    backLeft--;
+    if (backLeft <= 0){ clearInterval(backTimer); backToVc(true); }
+    else $("#successDesc").textContent = backLeft + " 秒后返回 VeryClaw 来源页" + (extra ? " · " + extra : "");
+  }, 1000);
+}
+function backToVc(auto){
+  clearInterval(backTimer);
+  $("#successTitle").textContent = "已返回 VeryClaw";
+  $("#successDesc").textContent = auto ? "来源页有效，已按回跳规则返回（演示）" : "已手动返回 VeryClaw 来源页（演示）";
+  $("#successOps").classList.add("hidden");
+  $("#doneOps").classList.remove("hidden");
+}
+$("#btnBackNow").addEventListener("click", () => backToVc(false));
+$("#btnConsole").addEventListener("click", () => {
+  clearInterval(backTimer);
+  $("#successTitle").textContent = "已进入控制台";
+  $("#successDesc").textContent = "来源页失效或无权限时进入控制台模型广场（演示）";
+  $("#successOps").classList.add("hidden");
+  $("#doneOps").classList.remove("hidden");
+});
+$("#btnRestart").addEventListener("click", () => location.reload());
+
+$("#goSub").addEventListener("click", e => { e.preventDefault(); stopQr(); $("#mainView").classList.add("hidden"); $("#subView").classList.remove("hidden"); });
+$("#backMain").addEventListener("click", e => { e.preventDefault(); $("#subView").classList.add("hidden"); $("#mainView").classList.remove("hidden"); setMode(mode); });
+$("#forgotPwd2").addEventListener("click", e => { e.preventDefault(); toast("示例：进入找回密码流程（仅向已绑定手机号/邮箱发验证码）", "info"); });
+$("#backVc").addEventListener("click", e => { e.preventDefault(); toast("示例：放弃登录，返回 VeryClaw", "info"); });
+$("#dlApp").addEventListener("click", e => { e.preventDefault(); toast("示例：打开 APP 下载页", "info"); });
+document.querySelectorAll("[data-doc]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); toast("示例：打开《" + a.dataset.doc + "》全文", "info"); }));
+
+const mq = window.matchMedia("(max-width: 640px)");
+function applyTerminal(){
+  document.querySelector('[data-mode="qr"]').classList.toggle("hidden", mq.matches);
+  if (mq.matches && mode === "qr") setMode("code");
+}
+mq.addEventListener("change", applyTerminal);
+applyTerminal();
+refreshLock();
+</script>
+</body>
+</html>

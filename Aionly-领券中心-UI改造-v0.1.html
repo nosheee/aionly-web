@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>领券中心 - Aionly（UI 改造原型 v0.1）</title>
+<style>
+  :root{
+    --brand:#2272FC;
+    --brand-deep:#1B5FE0;
+    --brand-soft:#EAF2FF;
+    --brand-row:#F3F8FF;
+    --cta-grad:linear-gradient(270deg,#FF3C3C,#FF663B 53%,#FF933B);
+    --amount:#E5432E;
+    --text-1:#1F2329;
+    --text-2:#646A73;
+    --text-3:#8A9099;
+    --text-disabled:#A8ABB2;
+    --line:#E5E8EB;
+    --line-soft:#EFF1F3;
+    --bg-page:#F5F7FA;
+    --bg-card:#FFFFFF;
+    --bg-disabled:#F2F3F5;
+    --ok:#16A34A;
+    --ok-soft:#E8F7EE;
+    --warn:#E8590C;
+    --warn-soft:#FFF1E6;
+    --radius-card:10px;
+    --radius-btn:8px;
+    --shadow-card:0 1px 2px rgba(31,35,41,.04),0 4px 12px rgba(31,35,41,.05);
+    --shadow-hover:0 6px 20px rgba(34,114,252,.14);
+    --font:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--text-1);background:var(--bg-page)}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  input,select{font-family:inherit;font-size:14px;color:var(--text-1)}
+  svg{display:block;flex:none}
+
+  /* ===== 顶部导航（沿用线上结构） ===== */
+  .nav{position:sticky;top:0;z-index:50;height:64px;background:#fff;border-bottom:1px solid var(--line-soft)}
+  .nav-inner{max-width:1280px;height:100%;margin:0 auto;padding:0 24px;display:flex;align-items:center;gap:28px}
+  .nav-logo{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;color:var(--text-1);text-decoration:none}
+  .nav-logo img{height:30px;width:auto}
+  .nav-links{display:flex;align-items:center;gap:4px;flex:1}
+  .nav-links a{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;color:var(--text-1);text-decoration:none;font-size:14px}
+  .nav-links a:hover{background:var(--bg-page)}
+  .nav-links a.active{color:var(--brand);font-weight:600}
+  .nav-right{display:flex;align-items:center;gap:16px}
+  .btn-charge{display:flex;align-items:center;gap:6px;height:36px;padding:0 18px;border-radius:var(--radius-btn);background:var(--cta-grad);color:#fff;font-size:14px;font-weight:600;white-space:nowrap;transition:opacity .2s}
+  .btn-charge:hover{opacity:.9}
+  .nav-bell{position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:var(--text-2)}
+  .nav-bell:hover{background:var(--bg-page)}
+  .nav-bell .dot{position:absolute;top:2px;right:0;min-width:18px;height:16px;padding:0 4px;border-radius:8px;background:#FF3C3C;color:#fff;font-size:10px;line-height:16px;text-align:center;font-weight:600}
+  .nav-avatar{width:32px;height:32px;border-radius:50%;background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600}
+  .nav-lang{display:flex;align-items:center;gap:4px;color:var(--text-2);font-size:13px;padding:6px 8px;border-radius:8px;white-space:nowrap}
+  .nav-lang:hover{background:var(--bg-page)}
+
+  /* ===== 页头 ===== */
+  .page-head{background:linear-gradient(180deg,#EDF4FF 0%,#F7FAFF 70%,var(--bg-page) 100%);border-bottom:1px solid var(--line-soft)}
+  .page-head-inner{max-width:1280px;margin:0 auto;padding:32px 24px 24px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  .page-title{display:flex;align-items:center;gap:12px}
+  .page-title .ticket-ic{width:44px;height:44px;border-radius:12px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center}
+  .page-title h1{font-size:26px;font-weight:700;line-height:1.3}
+  .page-sub{margin-top:6px;color:var(--text-2);font-size:14px}
+  .demo-pill{display:inline-flex;align-items:center;gap:4px;margin-left:10px;padding:2px 10px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font-size:12px;font-weight:500;vertical-align:3px}
+  .head-stats{display:flex;gap:12px}
+  .stat{min-width:104px;padding:10px 18px;background:#fff;border:1px solid var(--line-soft);border-radius:var(--radius-card);box-shadow:var(--shadow-card);text-align:center}
+  .stat b{display:block;font-size:22px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}
+  .stat span{font-size:12px;color:var(--text-2)}
+  .stat.s-avail b{color:var(--amount)}
+  .stat.s-owned b{color:var(--brand)}
+  .stat.s-expired b{color:var(--text-3)}
+
+  /* ===== 主体 ===== */
+  .main{max-width:1280px;margin:0 auto;padding:20px 24px 48px}
+  .toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+  .tabs{display:flex;gap:4px;background:#fff;border:1px solid var(--line-soft);border-radius:10px;padding:4px;box-shadow:var(--shadow-card);max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{display:flex;align-items:center;gap:6px;height:36px;padding:0 16px;border-radius:8px;font-size:14px;color:var(--text-2);white-space:nowrap;transition:background-color .2s,color .2s}
+  .tab:hover{background:var(--bg-page)}
+  .tab[aria-selected="true"]{background:var(--brand-soft);color:var(--brand);font-weight:600}
+  .tab .cnt{min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:var(--bg-disabled);color:var(--text-2);font-size:12px;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+  .tab[aria-selected="true"] .cnt{background:var(--brand);color:#fff}
+  .tools{display:flex;gap:10px;align-items:center}
+  .search{position:relative}
+  .search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-3)}
+  .search input{width:220px;height:38px;padding:0 12px 0 34px;border:1px solid var(--line);border-radius:var(--radius-btn);background:#fff;transition:border-color .2s}
+  .search input::placeholder{color:var(--text-3)}
+  .search input:focus{border-color:var(--brand);outline:none}
+  .sort select{height:38px;padding:0 30px 0 12px;border:1px solid var(--line);border-radius:var(--radius-btn);background:#fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="%23646A73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>') no-repeat right 10px center;appearance:none;-webkit-appearance:none}
+  .notice{display:flex;align-items:flex-start;gap:8px;margin-bottom:16px;padding:10px 14px;background:var(--brand-row);border:1px solid #DCE9FF;border-radius:var(--radius-btn);color:var(--text-2);font-size:13px}
+  .notice svg{margin-top:3px;color:var(--brand)}
+
+  /* ===== 券卡片 ===== */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+  .card{position:relative;display:flex;flex-direction:column;background:var(--bg-card);border:1px solid var(--line-soft);border-radius:var(--radius-card);box-shadow:var(--shadow-card);overflow:hidden;transition:box-shadow .2s,transform .2s}
+  .card.st-avail:hover{box-shadow:var(--shadow-hover);transform:translateY(-2px)}
+  .card-body{display:flex;flex:1;min-height:132px}
+  .stub{position:relative;width:128px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:18px 10px;background:linear-gradient(160deg,#FFF3F0,#FFE9E2);border-right:1px dashed #F3C9BC}
+  .stub::before,.stub::after{content:"";position:absolute;right:-7px;width:14px;height:14px;border-radius:50%;background:var(--bg-page);border:1px solid var(--line-soft)}
+  .stub::before{top:-8px}
+  .stub::after{bottom:-8px}
+  .amount{display:flex;align-items:baseline;color:var(--amount);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+  .amount .cur{font-size:14px;margin-right:2px}
+  .amount .num{font-size:30px;letter-spacing:0}
+  .threshold{font-size:12px;color:var(--amount);opacity:.85}
+  .pack-flag{margin-top:6px;padding:1px 8px;border-radius:999px;background:#fff;border:1px solid #F3C9BC;color:var(--amount);font-size:11px}
+  .info{flex:1;min-width:0;padding:14px 16px 12px;display:flex;flex-direction:column;gap:6px}
+  .info-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+  .act-name{font-size:15px;font-weight:600;line-height:1.4;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
+  .badge{flex:none;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500}
+  .badge.b-avail{background:var(--warn-soft);color:var(--warn)}
+  .badge.b-owned{background:var(--brand-soft);color:var(--brand)}
+  .badge.b-expired{background:var(--bg-disabled);color:var(--text-3)}
+  .meta{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--text-2)}
+  .meta .row{display:flex;align-items:center;gap:6px;min-width:0}
+  .meta svg{color:var(--text-3)}
+  .meta .val{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .scope-tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;background:var(--brand-row);border:1px solid #DCE9FF;color:var(--brand-deep);font-size:11px}
+  .stock{margin-top:2px}
+  .stock-line{display:flex;justify-content:space-between;font-size:11px;color:var(--text-2);margin-bottom:4px}
+  .stock-line .hot{color:var(--warn);font-weight:600}
+  .stock-bar{height:5px;border-radius:3px;background:var(--bg-disabled);overflow:hidden}
+  .stock-bar i{display:block;height:100%;border-radius:3px;background:var(--cta-grad)}
+  .card-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--line-soft);background:#FCFDFE}
+  .foot-note{font-size:12px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 18px;border-radius:var(--radius-btn);font-size:13px;font-weight:600;transition:opacity .2s,background-color .2s;flex:none}
+  .btn-claim{background:var(--cta-grad);color:#fff}
+  .btn-claim:hover{opacity:.9}
+  .btn-claim[disabled]{opacity:.6;cursor:default}
+  .btn-use{background:#fff;border:1px solid var(--brand);color:var(--brand)}
+  .btn-use:hover{background:var(--brand-soft)}
+  .btn-dead{background:var(--bg-disabled);color:var(--text-disabled);cursor:not-allowed}
+  .btn-link{height:auto;padding:0;color:var(--brand);font-size:12px;font-weight:500;display:inline-flex;align-items:center;gap:3px}
+  .btn-link:hover{text-decoration:underline}
+  .spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* 已领取 / 已过期 状态 */
+  .card.st-owned .stub{background:linear-gradient(160deg,#F0F6FF,#E4EEFF);border-right-color:#C4D8FB}
+  .card.st-owned .stub::before,.card.st-owned .stub::after{border-color:var(--line-soft)}
+  .card.st-owned .amount,.card.st-owned .threshold{color:var(--brand)}
+  .card.st-owned .pack-flag{border-color:#C4D8FB;color:var(--brand)}
+  .card.st-expired{opacity:.82}
+  .card.st-expired .stub{background:var(--bg-disabled);border-right-color:var(--line)}
+  .card.st-expired .amount,.card.st-expired .threshold{color:var(--text-3)}
+  .card.st-expired .pack-flag{border-color:var(--line);color:var(--text-3)}
+  .card.st-expired .act-name{color:var(--text-2)}
+  .card.st-expired .card-foot{background:#FAFBFC}
+
+  /* 券包明细 */
+  .pack-detail{border-top:1px dashed var(--line);background:#FAFBFD;padding:10px 16px;display:none}
+  .card.pack-open .pack-detail{display:block}
+  .pack-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;font-size:12px;color:var(--text-2)}
+  .pack-row + .pack-row{border-top:1px solid var(--line-soft)}
+  .pack-row .code{font-variant-numeric:tabular-nums;color:var(--text-3)}
+  .pack-row .p-amt{font-weight:600;color:var(--text-1);font-variant-numeric:tabular-nums}
+  .card.st-expired .pack-row .p-amt{color:var(--text-3)}
+  .pack-row .p-st{flex:none;font-size:11px}
+  .p-st.owned{color:var(--brand)}
+  .p-st.expired{color:var(--text-3)}
+
+  /* 空状态 */
+  .empty{display:none;flex-direction:column;align-items:center;gap:10px;padding:72px 24px;background:#fff;border:1px dashed var(--line);border-radius:var(--radius-card);text-align:center}
+  .empty.show{display:flex}
+  .empty .e-ic{width:64px;height:64px;border-radius:50%;background:var(--brand-row);color:var(--brand);display:flex;align-items:center;justify-content:center}
+  .empty h3{font-size:16px;font-weight:600}
+  .empty p{font-size:13px;color:var(--text-2);max-width:360px}
+  .empty .btn{margin-top:6px}
+
+  /* 分页 */
+  .pager{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:24px;font-size:13px;color:var(--text-2)}
+  .pager button{min-width:32px;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text-1);font-variant-numeric:tabular-nums}
+  .pager button:hover{border-color:var(--brand);color:var(--brand)}
+  .pager button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .pager button[disabled]{color:var(--text-disabled);cursor:not-allowed;border-color:var(--line-soft)}
+  .pager .size{height:32px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+
+  /* 页脚（沿用线上结构） */
+  .footer{background:#fff;border-top:1px solid var(--line-soft)}
+  .footer-inner{max-width:1280px;margin:0 auto;padding:28px 24px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  .f-items{display:flex;gap:40px;flex-wrap:wrap}
+  .f-item{display:flex;align-items:center;gap:12px}
+  .f-item .f-ic{width:40px;height:40px;border-radius:10px;background:var(--brand-row);color:var(--brand);display:flex;align-items:center;justify-content:center}
+  .f-item b{display:block;font-size:14px;font-weight:600}
+  .f-item span{font-size:12px;color:var(--text-2)}
+  .f-qr{display:flex;gap:20px}
+  .qr{text-align:center}
+  .qr .box{width:76px;height:76px;border:1px solid var(--line);border-radius:8px;background:repeating-conic-gradient(#F2F3F5 0% 25%,#fff 0% 50%) 0 0/12px 12px;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:10px}
+  .qr span{display:block;margin-top:6px;font-size:12px;color:var(--text-2)}
+
+  /* Toast */
+  .toast-wrap{position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:100;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+  .toast{display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:var(--radius-btn);background:#fff;border:1px solid var(--line-soft);box-shadow:0 8px 24px rgba(31,35,41,.14);font-size:13px;animation:toast-in .25s ease}
+  .toast.ok svg{color:var(--ok)}
+  .toast.info svg{color:var(--brand)}
+  @keyframes toast-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+
+  @media (max-width:900px){
+    .nav-inner{gap:12px;padding:0 16px}
+    .nav-links a span.txt{display:none}
+    .nav-links{gap:0;min-width:0;overflow:hidden}
+    .nav-links a{padding:8px}
+    .nav-lang{display:none}
+    .nav-right{gap:10px}
+    .head-stats{width:100%}
+    .stat{flex:1;min-width:0}
+    .tools{width:100%}
+    .search{flex:1}
+    .search input{width:100%}
+    .grid{grid-template-columns:1fr}
+    .f-items{gap:20px}
+  }
+  @media (max-width:480px){
+    .nav-bell,.nav-avatar{display:none}
+    .nav-inner{gap:8px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+
+<!-- 顶部导航：沿用线上结构 -->
+<header class="nav">
+  <div class="nav-inner">
+    <a class="nav-logo" href="#"><img src="assets/logo.png" alt="AiOnly"></a>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="#"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="txt">首页</span></a>
+      <a href="#" class="active"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M9 21V9"/></svg><span class="txt">控制台</span></a>
+      <a href="#"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg><span class="txt">文档</span></a>
+      <a href="#"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 0 0-2 2v3a2 2 0 1 1 0 4v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3a2 2 0 1 1 0-4V7a2 2 0 0 0-2-2z"/></svg><span class="txt">工单</span></a>
+      <a href="#"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg><span class="txt">财务</span></a>
+    </nav>
+    <div class="nav-right">
+      <button class="btn-charge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v12M15 9.5c0-1.4-1.3-2.5-3-2.5s-3 1.1-3 2.5 1.3 2.5 3 2.5 3 1.1 3 2.5-1.3 2.5-3 2.5"/></svg>充值</button>
+      <button class="nav-bell" aria-label="消息通知，99+ 条未读"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="dot">99+</span></button>
+      <div class="nav-avatar" aria-label="用户头像">A</div>
+      <button class="nav-lang">简体中文<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<!-- 页头 -->
+<section class="page-head">
+  <div class="page-head-inner">
+    <div>
+      <div class="page-title">
+        <span class="ticket-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v2m0 4v2m0 4v2"/></svg></span>
+        <h1>领券中心<span class="demo-pill">示例数据</span></h1>
+      </div>
+      <p class="page-sub">领取代金券，金币充值更划算</p>
+    </div>
+    <div class="head-stats" id="headStats" aria-label="券状态统计"></div>
+  </div>
+</section>
+
+<main class="main">
+  <!-- 筛选工具条 -->
+  <div class="toolbar">
+    <div class="tabs" role="tablist" aria-label="按领取状态筛选" id="tabs"></div>
+    <div class="tools">
+      <div class="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="searchInput" placeholder="搜索活动名称" aria-label="搜索活动名称">
+      </div>
+      <div class="sort">
+        <select id="sortSelect" aria-label="排序方式">
+          <option value="new">最新活动优先</option>
+          <option value="amount">面额从高到低</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="notice">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg>
+    <span>代金券仅用于金币充值抵扣，不支持 Token plan、会员、模型、组件和音色订单。适用范围与领取限制以活动配置为准。</span>
+  </div>
+
+  <!-- 券列表 -->
+  <div class="grid" id="grid"></div>
+
+  <!-- 空状态 -->
+  <div class="empty" id="empty">
+    <span class="e-ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v2m0 4v2m0 4v2"/></svg></span>
+    <h3 id="emptyTitle">暂无可领取的券</h3>
+    <p id="emptyDesc">当前没有符合条件的活动，去看看其他状态的券，或稍后再来。</p>
+    <button class="btn btn-use" id="emptyBtn">查看全部活动</button>
+  </div>
+
+  <!-- 分页 -->
+  <div class="pager" id="pager" aria-label="分页">
+    <button disabled aria-label="上一页"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button class="on" aria-current="page">1</button>
+    <button>2</button>
+    <button>3</button>
+    <button aria-label="下一页"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+    <select class="size" aria-label="每页条数"><option>10条/页</option><option>20条/页</option></select>
+  </div>
+</main>
+
+<!-- 页脚：沿用线上结构 -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="f-items">
+      <div class="f-item"><span class="f-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm18 0h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2z"/><path d="M21 11v-1a9 9 0 0 0-18 0v1"/></svg></span><div><b>全面售前售后服务</b><span>专业工程师品质服务</span></div></div>
+      <div class="f-item"><span class="f-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><div><b>客户支持计划</b><span>客户第一，价值为先</span></div></div>
+      <div class="f-item"><span class="f-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><div><b>立体化保障体系</b><span>技术 + 流程 + 资源三重护航品质</span></div></div>
+      <div class="f-item"><span class="f-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span><div><b>预防性维护服务</b><span>季度健康诊断 + 风险预警前置化管控</span></div></div>
+    </div>
+    <div class="f-qr">
+      <div class="qr"><div class="box">二维码占位</div><span>扫码关注我们</span></div>
+      <div class="qr"><div class="box">二维码占位</div><span>加入交流群</span></div>
+    </div>
+  </div>
+</footer>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+<script>
+/* 示例数据：活动名/面额/日期取自线上真实活动，状态与库存为演示值 */
+const DATA = [
+  {id:1, name:"主动领取测试1014", amount:21, threshold:"无门槛", start:"2026-10-14", end:"2026-10-17", validity:"永久有效", status:"avail", stock:86, total:100, limit:"每人限领1次", pack:null},
+  {id:2, name:"产品0820", amount:10, threshold:"满10.01立减", start:"2026-08-20", end:"2026-08-20", validity:"自领取日起5天内有效", status:"avail", stock:12, total:100, limit:"每人限领1次", pack:null},
+  {id:3, name:"满减券活动", amount:5, threshold:"满6.00立减", start:"2026-03-26", end:"2026-03-28", validity:"2026.03.26 - 2026.03.28", status:"avail", stock:64, total:100, limit:"每人限领1次",
+    pack:[{code:"DJQ2603****0732",amount:5,st:"待领取"},{code:"DJQ2603****0733",amount:5,st:"待领取"},{code:"DJQ2603****0734",amount:5,st:"待领取"},{code:"DJQ2603****0735",amount:5,st:"待领取"}]},
+  {id:4, name:"主动领取-当前用户", amount:4, threshold:"无门槛", start:"2026-05-12", end:"2026-05-15", validity:"永久有效", status:"owned", stock:null, limit:"每人限领1次",
+    pack:[{code:"DJQ2605****2875",amount:4,st:"已领取"},{code:"DJQ2605****4995",amount:4,st:"已领取"}]},
+  {id:5, name:"普通活动全部用户", amount:1, threshold:"无门槛", start:"2026-03-13", end:"2026-03-14", validity:"永久有效", status:"owned", stock:null, limit:"每人限领2张",
+    pack:[{code:"DJQ2603****0002",amount:1,st:"已领取"},{code:"DJQ2603****0003",amount:1,st:"已领取"}]},
+  {id:6, name:"元旦之夜", amount:4, threshold:"无门槛", start:"2025-12-11", end:"2025-12-12", validity:"永久有效", status:"expired", stock:null, limit:"每人限领1次", pack:null},
+  {id:7, name:"产品1-主动领取2", amount:5, threshold:"无门槛", start:"2026-04-19", end:"2026-04-19", validity:"永久有效", status:"expired", stock:null, limit:"每人限领1次", pack:null},
+  {id:8, name:"领取测试0402", amount:3, threshold:"无门槛", start:"2026-04-02", end:"2026-04-03", validity:"永久有效", status:"expired", stock:null, limit:"每人限领1次", pack:null},
+  {id:9, name:"dev主动领取", amount:0.03, threshold:"无门槛", start:"2026-06-22", end:"2026-06-22", validity:"永久有效", status:"expired", stock:null, limit:"每人限领1次", pack:null}
+];
+
+const TABS = [
+  {key:"all", label:"全部"},
+  {key:"avail", label:"可领取"},
+  {key:"owned", label:"已领取"},
+  {key:"expired", label:"已过期"}
+];
+const STATUS_META = {
+  avail:{badge:"可领取", cls:"b-avail"},
+  owned:{badge:"已领取", cls:"b-owned"},
+  expired:{badge:"已过期", cls:"b-expired"}
+};
+let curTab = "all", curSearch = "", curSort = "new";
+
+const $ = s => document.querySelector(s);
+const fmt = n => n.toFixed(2);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function counts(){
+  const c = {all:DATA.length, avail:0, owned:0, expired:0};
+  DATA.forEach(d => c[d.status]++);
+  return c;
+}
+
+function renderStats(){
+  const c = counts();
+  $("#headStats").innerHTML = `
+    <div class="stat s-avail"><b>${c.avail}</b><span>可领取</span></div>
+    <div class="stat s-owned"><b>${c.owned}</b><span>已领取</span></div>
+    <div class="stat s-expired"><b>${c.expired}</b><span>已过期</span></div>`;
+}
+
+function renderTabs(){
+  const c = counts();
+  $("#tabs").innerHTML = TABS.map(t => `
+    <button class="tab" role="tab" aria-selected="${t.key===curTab}" data-tab="${t.key}">
+      ${t.label}<span class="cnt">${c[t.key]}</span>
+    </button>`).join("");
+}
+
+function filtered(){
+  let list = DATA.filter(d => (curTab==="all" || d.status===curTab) && d.name.toLowerCase().includes(curSearch.toLowerCase()));
+  list = list.slice().sort((a,b) => curSort==="amount" ? b.amount-a.amount : (a.start<b.start?1:-1));
+  return list;
+}
+
+function cardHTML(d){
+  const sm = STATUS_META[d.status];
+  const hot = d.status==="avail" && d.stock!=null && d.stock/d.total <= 0.2;
+  let action;
+  if(d.status==="avail") action = `<button class="btn btn-claim" data-claim="${d.id}">立即领取</button>`;
+  else if(d.status==="owned") action = `<button class="btn btn-use" data-use="${d.id}">去使用</button>`;
+  else action = `<button class="btn btn-dead" disabled>已过期</button>`;
+
+  const stock = d.status==="avail" && d.stock!=null ? `
+    <div class="stock">
+      <div class="stock-line"><span>剩余库存 ${d.stock}/${d.total}</span>${hot?'<span class="hot">即将抢光</span>':`<span>${d.limit}</span>`}</div>
+      <div class="stock-bar"><i style="width:${Math.round(d.stock/d.total*100)}%"></i></div>
+    </div>` : "";
+
+  const footNote = d.status==="owned"
+    ? (d.pack ? `券包 ${d.pack.length} 张 · 已放入卡券账户` : "已放入卡券账户")
+    : d.status==="expired" ? "活动已结束" : "领取后自动放入卡券账户";
+
+  const packToggle = d.pack ? `<button class="btn-link" data-pack="${d.id}" aria-expanded="false">券包明细<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>` : "";
+
+  const packDetail = d.pack ? `
+    <div class="pack-detail">
+      ${d.pack.map(p => `
+        <div class="pack-row">
+          <span class="code">${esc(p.code)}</span>
+          <span class="p-amt">¥${fmt(p.amount)}</span>
+          <span class="p-st ${p.st==="已领取"?"owned":"expired"}">${p.st}</span>
+        </div>`).join("")}
+    </div>` : "";
+
+  return `
+  <article class="card st-${d.status}" data-card="${d.id}">
+    <div class="card-body">
+      <div class="stub">
+        <div class="amount"><span class="cur">¥</span><span class="num">${fmt(d.amount)}</span></div>
+        <div class="threshold">${esc(d.threshold)}</div>
+        ${d.pack?`<span class="pack-flag">券包·${d.pack.length}张</span>`:""}
+      </div>
+      <div class="info">
+        <div class="info-top">
+          <h3 class="act-name" title="${esc(d.name)}">${esc(d.name)}</h3>
+          <span class="badge ${sm.cls}">${sm.badge}</span>
+        </div>
+        <div class="meta">
+          <div class="row"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M8 2v4m8-4v4M3 10h18"/></svg><span class="val">活动时间 ${d.start} ~ ${d.end}</span></div>
+          <div class="row"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span class="val">${esc(d.validity)}</span></div>
+          <div class="row"><span class="scope-tag">金币充值可用</span>${packToggle}</div>
+        </div>
+        ${stock}
+      </div>
+    </div>
+    ${packDetail}
+    <div class="card-foot">
+      <span class="foot-note">${footNote}</span>
+      ${action}
+    </div>
+  </article>`;
+}
+
+function renderGrid(){
+  const list = filtered();
+  $("#grid").innerHTML = list.map(cardHTML).join("");
+  const empty = $("#empty");
+  if(list.length===0){
+    empty.classList.add("show");
+    if(curSearch){
+      $("#emptyTitle").textContent = "未找到相关活动";
+      $("#emptyDesc").textContent = `没有与“${curSearch}”匹配的活动，换个关键词试试。`;
+      $("#emptyBtn").textContent = "清空搜索";
+    }else{
+      const map = {avail:["暂无可领取的券","当前没有进行中的领取活动，稍后再来看看吧。"],
+                   owned:["暂无已领取的券","领取成功后，券会出现在这里，金币充值时可用。"],
+                   expired:["暂无已过期的券","已过期的活动会归档到这里。"],
+                   all:["暂无活动","当前站点暂时没有上架的领券活动。"]};
+      const m = map[curTab] || map.all;
+      $("#emptyTitle").textContent = m[0];
+      $("#emptyDesc").textContent = m[1];
+      $("#emptyBtn").textContent = "查看全部活动";
+    }
+  }else{
+    empty.classList.remove("show");
+  }
+  $("#pager").style.display = list.length ? "flex" : "none";
+}
+
+function renderAll(){ renderStats(); renderTabs(); renderGrid(); }
+
+function toast(msg, type){
+  const el = document.createElement("div");
+  el.className = "toast " + (type||"ok");
+  const ic = type==="info"
+    ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg>'
+    : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
+  el.innerHTML = ic + "<span>" + esc(msg) + "</span>";
+  $("#toastWrap").appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+document.addEventListener("click", e => {
+  const tabBtn = e.target.closest("[data-tab]");
+  if(tabBtn){ curTab = tabBtn.dataset.tab; renderTabs(); renderGrid(); return; }
+
+  const claimBtn = e.target.closest("[data-claim]");
+  if(claimBtn && !claimBtn.disabled){
+    const id = +claimBtn.dataset.claim;
+    claimBtn.disabled = true;
+    claimBtn.innerHTML = '<span class="spin"></span>领取中';
+    setTimeout(() => {
+      const d = DATA.find(x => x.id===id);
+      d.status = "owned";
+      if(d.pack) d.pack.forEach(p => p.st="已领取");
+      if(d.stock!=null) d.stock = Math.max(0, d.stock-1);
+      renderAll();
+      toast("领取成功，已放入卡券账户");
+    }, 700);
+    return;
+  }
+
+  const useBtn = e.target.closest("[data-use]");
+  if(useBtn){ toast("示例：跳转金币充值页，自动选中最优券", "info"); return; }
+
+  const packBtn = e.target.closest("[data-pack]");
+  if(packBtn){
+    const card = packBtn.closest(".card");
+    const open = card.classList.toggle("pack-open");
+    packBtn.setAttribute("aria-expanded", open);
+    packBtn.firstChild.textContent = open ? "收起明细" : "券包明细";
+    return;
+  }
+
+  if(e.target.closest("#emptyBtn")){
+    if(curSearch){ curSearch=""; $("#searchInput").value=""; }
+    else curTab = "all";
+    renderTabs(); renderGrid();
+  }
+});
+
+$("#searchInput").addEventListener("input", e => { curSearch = e.target.value.trim(); renderGrid(); });
+$("#sortSelect").addEventListener("change", e => { curSort = e.target.value; renderGrid(); });
+
+renderAll();
+</script>
+</body>
+</html>
