@@ -24,6 +24,14 @@ node preview-server.js 8901 .
 
 局域网分享：`http://<本机IP>:8901/<文件名>.html`（需同网段且防火墙放行入站）。
 
+## 公网预览（GitHub Pages，同事点开即是运行页面）
+
+- 目录页：https://nosheee.github.io/aionly-web/
+- 快捷登录 v0.3（开发基线）：https://nosheee.github.io/aionly-web/Aionly-%E5%BF%AB%E6%8D%B7%E7%99%BB%E5%BD%95-%E5%8E%9F%E5%9E%8B-v0.3.html
+- 领券中心改造 v0.1：https://nosheee.github.io/aionly-web/Aionly-%E9%A2%86%E5%88%B8%E4%B8%AD%E5%BF%83-UI%E6%94%B9%E9%80%A0-v0.1.html
+
+说明：Pages 为纯静态托管，`?raw=1` 源码直读仅本地预览服务支持；公网看源码走 GitHub 仓库文件视图。仓库已按确认改为公开。
+
 ## 开发交接要点（详见 v0.3 头部注释）
 
 - 设计变量：主蓝 `#2272FC`、置灰蓝 `#85B6F2`、标题 `#3D4757`、错误 `#E5432E`/边框 `#F56C6C`；圆角 8px（卡 12px）；输入/按钮 44px；登录卡 400px 居中磨砂。
